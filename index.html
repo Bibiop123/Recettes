@@ -24,6 +24,8 @@ h1{font-size:2.1rem;font-weight:800}
 .carte{display:flex;gap:14px;align-items:center;padding:12px;background:var(--carte);border:2px solid var(--trait);border-radius:16px;text-decoration:none;color:inherit}
 .pic{flex:none;width:68px;height:68px;border-radius:12px;display:grid;place-items:center;font-size:34px;background:var(--c)}
 .carte h2{font-size:1.12rem}.carte p{margin:4px 0 0;color:var(--doux);font-size:.92rem}
+.pic img,.photo{width:100%;height:100%;object-fit:cover;border-radius:inherit}.photo{height:auto;aspect-ratio:16/10;border-radius:16px;display:block;margin-bottom:14px}
+.liens{display:grid;gap:10px;margin:10px 0 28px}
 .tete{display:flex;gap:16px;align-items:center;margin:18px 0 14px}.tete h1{font-size:1.75rem}
 .infos{color:var(--doux);margin:0 0 14px;padding:0;list-style:none}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
@@ -33,19 +35,27 @@ h3{font-size:1.35rem}.qte{display:flex;align-items:center;gap:10px}.qte .b{width
 .ing input{width:24px;height:24px;flex:none;margin:2px 0;accent-color:var(--rouge)}.ing input:checked+span{color:var(--doux);text-decoration:line-through}
 .aide{font-size:.92rem;color:var(--doux);margin:0 0 10px}
 .etapes{padding-left:1.5em;margin:10px 0 24px}.etapes li{padding:6px 0 6px 6px}.etapes li::marker{font-weight:700;color:var(--rouge)}
-.astuce{background:#f3e3ae;border-radius:12px;padding:14px 16px}
+.astuce{margin:24px 0;background:#f3e3ae;border-radius:12px;padding:14px 16px}
 .cuisine{position:fixed;inset:0;background:var(--papier);display:flex;flex-direction:column;padding:calc(16px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));z-index:5}
 .cuisine .txt{flex:1;overflow:auto;display:flex}.cuisine .txt p{margin:auto;max-width:24em;font-size:clamp(1.5rem,6vw,2.2rem);line-height:1.35}
 .cuisine .bas{display:flex;gap:10px}.cuisine .bas .b{flex:1;min-height:64px}.b:disabled{opacity:.4}
 </style></head><body><div class="torchon"></div><main id="app"></main><div id="cuisine"></div>
 <script>
-const COUL={'Apéros':'#f6d58a','Plats':'#cfdcae','Desserts':'#e9cfe0','Douceurs':'#f0c3b4','Boissons':'#e2c9ad'};
+const COUL={'Apéros':'#f6d58a','Plats':'#cfdcae','Desserts':'#e9cfe0','Douceurs':'#f0c3b4','Boissons':'#e2c9ad','Sauces':'#d6e3c4'};
 const app=document.getElementById('app'),cui=document.getElementById('cuisine');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const lit=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}};
 const ecrit=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const bascule=(k,id)=>{const l=lit(k);ecrit(k,l.includes(id)?l.filter(x=>x!==id):[...l,id])};
 const simple=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe');
+const PH={};let base=null;
+const ouvre=()=>new Promise((ok,non)=>{const q=indexedDB.open('recettes',1);q.onupgradeneeded=()=>q.result.createObjectStore('photos');q.onsuccess=()=>ok(q.result);q.onerror=()=>non(q.error)});
+async function chargePhotos(){try{base=await ouvre();await new Promise(ok=>{const c=base.transaction('photos').objectStore('photos').openCursor();c.onsuccess=()=>{const k=c.result;if(k){PH[k.key]=URL.createObjectURL(k.value);k.continue()}else ok()};c.onerror=ok})}catch(e){}}
+const enBase=f=>new Promise((ok,non)=>{const t=base.transaction('photos','readwrite');f(t.objectStore('photos'));t.oncomplete=ok;t.onerror=t.onabort=()=>non(t.error)});
+async function reduit(f){const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();const k=Math.min(1,1200/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);return await new Promise((ok,non)=>c.toBlob(b=>b?ok(b):non(),'image/jpeg',.82))}finally{URL.revokeObjectURL(u)}}
+const image=r=>PH[r.id]||r.photo;
+const vignette=r=>`<span class="pic">${image(r)?`<img src="${esc(image(r))}" alt="">`:r.emoji}</span>`;
+const carte=(r,plus='')=>`<a class="carte" style="--c:${COUL[r.cat]}" href="#${r.id}">${vignette(r)}<div><h2>${esc(r.nom)}</h2><p>${r.cat}, ${r.temps}${plus}</p></div></a>`;
 let R=[],filtre='Toutes',mot='',verrou=null;
 function qte([q,u,n],m){if(!q)return n;q*=m;
  if(u==='ml'&&q>=1000){q=q/1000;u='l'}else if(u==='g'&&q>=1000){q=q/1000;u='kg'}
@@ -56,22 +66,26 @@ function liste(){
  const cats=['Toutes',...Object.keys(COUL),'Favoris'],fav=lit('favoris'),ok=lit('testees');
  const v=R.filter(r=>(filtre==='Toutes'||(filtre==='Favoris'?fav.includes(r.id):r.cat===filtre))&&simple(r.nom+' '+r.ingredients.map(i=>i[2]).join(' ')).includes(simple(mot.trim())));
  app.querySelector('.filtres').innerHTML=cats.map(c=>`<button class="b" data-c="${c}" aria-pressed="${c===filtre}">${c}</button>`).join('');
- app.querySelector('.liste').innerHTML=v.map(r=>`<a class="carte" style="--c:${COUL[r.cat]}" href="#${r.id}"><span class="pic">${r.emoji}</span><div><h2>${esc(r.nom)}</h2><p>${r.cat}, ${r.temps}${fav.includes(r.id)?' ❤️':''}${ok.includes(r.id)?' ✅':''}</p></div></a>`).join('')||`<p>${filtre==='Favoris'&&!mot?'Pas encore de favori. Ouvre une recette et touche « Favori ».':!mot?'Pas encore de recette dans cette catégorie.':'Aucune recette trouvée.'}</p>`}
+ app.querySelector('.liste').innerHTML=v.map(r=>carte(r,(fav.includes(r.id)?' ❤️':'')+(ok.includes(r.id)?' ✅':''))).join('')||`<p>${filtre==='Favoris'&&!mot?'Pas encore de favori. Ouvre une recette et touche « Favori ».':!mot?'Pas encore de recette dans cette catégorie.':'Aucune recette trouvée.'}</p>`}
 function accueil(){document.title='Mes recettes';
  app.innerHTML=`<h1>Mes recettes</h1><input class="cherche" type="search" placeholder="Chercher un plat ou un ingrédient" aria-label="Chercher"><div class="filtres"></div><div class="liste"></div>`;
  const i=app.querySelector('.cherche');i.value=mot;i.oninput=()=>{mot=i.value;liste()};
  app.querySelector('.filtres').onclick=e=>{const c=e.target.dataset.c;if(c){filtre=c;liste()}};liste()}
-function fiche(r){let m=1;document.title=r.nom;const coche=new Set();
+function fiche(r){let m=1;document.title=r.nom;const coche=new Set(),liees=r.cat==='Sauces'?R.filter(x=>(x.sauces||[]).includes(r.id)):(r.sauces||[]).map(i=>R.find(x=>x.id===i)).filter(Boolean);
  app.innerHTML=`<a class="b" href="#" style="display:inline-block;color:inherit;text-decoration:none">← Toutes les recettes</a>
- <div class="tete" style="--c:${COUL[r.cat]}"><span class="pic">${r.emoji}</span><h1>${esc(r.nom)}</h1></div>
+ <div id="visuel" style="--c:${COUL[r.cat]}"></div>
  <ul class="infos"><li>Temps total : ${r.temps}</li>${r.four?`<li>Four : ${r.four}</li>`:''}${r.air?`<li>Air fryer : ${r.air}</li>`:''}</ul>
- <div class="actions"><button class="b plein" id="go">Mode cuisine</button><button class="b" data-k="favoris">❤️ Favori</button><button class="b" data-k="testees">✅ Testée</button></div>
+ <div class="actions"><button class="b plein" id="go">Mode cuisine</button><button class="b" data-k="favoris">❤️ Favori</button><button class="b" data-k="testees">✅ Testée</button><button class="b" id="photo">📷 Changer la photo</button><button class="b" id="sansphoto">Retirer ma photo</button><input type="file" accept="image/*" id="fichier" hidden></div><p class="aide" id="msg" role="status"></p>
  <div class="rang"><h3>Ingrédients</h3><div class="qte"><button class="b" id="moins" aria-label="Moins">−</button><span id="n" aria-live="polite"></span><button class="b" id="plus" aria-label="Plus">+</button></div></div>
  <p class="aide">Coche ce que tu as déjà : le reste part dans la liste de courses.</p><ul class="ing"></ul><button class="b" id="copie">Copier la liste de courses</button>
- <h3 style="margin-top:30px">Préparation</h3><ol class="etapes">${r.etapes.map(e=>`<li>${esc(e)}</li>`).join('')}</ol>${r.astuce?`<p class="astuce"><b>Astuce :</b> ${esc(r.astuce)}</p>`:''}`;
+ ${r.astuce?`<p class="astuce"><b>Astuce :</b> ${esc(r.astuce)}</p>`:''}${liees.length?`<h3 style="margin-top:28px">${r.cat==='Sauces'?'Parfaite avec':liees.length>1?'Sauces conseillées':'Sauce conseillée'}</h3><div class="liens">${liees.map(x=>carte(x)).join('')}</div>`:''}<h3 style="margin-top:28px">Préparation</h3><ol class="etapes">${r.etapes.map(e=>`<li>${esc(e)}</li>`).join('')}</ol>`;
  const $=s=>app.querySelector(s);
  const maj=()=>{const t=r.base*m;$('#n').textContent=t+' '+(t>1&&!r.unite.endsWith('s')?r.unite+'s':r.unite);$('#moins').disabled=m===1;$('#plus').disabled=m===6;
   $('.ing').innerHTML=r.ingredients.map((x,i)=>`<li><label><input type="checkbox" data-i="${i}" ${coche.has(i)?'checked':''}><span>${esc(qte(x,m))}</span></label></li>`).join('')};
+ const visuel=()=>{const p=image(r);$('#visuel').innerHTML=p?`<div style="margin-top:18px"><img class="photo" src="${esc(p)}" alt="${esc(r.nom)}"></div><h1 style="font-size:1.75rem;margin-bottom:10px">${esc(r.nom)}</h1>`:`<div class="tete">${vignette(r)}<h1>${esc(r.nom)}</h1></div>`;$('#sansphoto').hidden=!PH[r.id]};
+ $('#photo').onclick=()=>$('#fichier').click();
+ $('#fichier').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await reduit(f);await enBase(o=>o.put(b,r.id));if(PH[r.id])URL.revokeObjectURL(PH[r.id]);PH[r.id]=URL.createObjectURL(b);$('#msg').textContent='Photo enregistrée sur cet appareil.';visuel()}catch(x){$('#msg').textContent="Impossible d'enregistrer cette photo. Essaie avec une autre image (JPEG ou PNG)."}};
+ $('#sansphoto').onclick=async()=>{try{await enBase(o=>o.delete(r.id));URL.revokeObjectURL(PH[r.id]);delete PH[r.id];$('#msg').textContent='Photo retirée.';visuel()}catch(x){}};visuel();
  const etat=()=>app.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',lit(b.dataset.k).includes(r.id)));
  $('#plus').onclick=()=>{m++;maj()};$('#moins').onclick=()=>{m--;maj()};
  $('.ing').onchange=e=>{const i=+e.target.dataset.i;e.target.checked?coche.add(i):coche.delete(i)};
@@ -93,6 +107,6 @@ function route(){const [id,mode]=decodeURIComponent(location.hash.slice(1)).spli
  if(r&&mode==='cuisine')cuisine(r)}
 addEventListener('hashchange',route);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cui.firstChild)veille()});
-fetch('recettes.json',{cache:'no-cache'}).then(x=>x.json()).then(d=>{R=d;route()}).catch(()=>{app.innerHTML='<h1>Mes recettes</h1><p>Impossible de charger les recettes. Vérifie ta connexion et recharge la page.</p>'});
+fetch('recettes.json',{cache:'no-cache'}).then(x=>x.json()).then(async d=>{R=d;await chargePhotos();route()}).catch(()=>{app.innerHTML='<h1>Mes recettes</h1><p>Impossible de charger les recettes. Vérifie ta connexion et recharge la page.</p>'});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
