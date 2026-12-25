@@ -39,7 +39,7 @@ h3{font-size:1.35rem}.qte{display:flex;align-items:center;gap:10px}.qte .b{width
 .cuisine .bas{display:flex;gap:10px}.cuisine .bas .b{flex:1;min-height:64px}.b:disabled{opacity:.4}
 </style></head><body><div class="torchon"></div><main id="app"></main><div id="cuisine"></div>
 <script>
-const COUL={'Apéro':'#f6d58a','Plats':'#cfdcae','Sucré':'#f0c3b4','Boissons':'#e2c9ad','Sauces':'#d6e3c4'};
+const COUL={'Apéros':'#f6d58a','Plats':'#cfdcae','Desserts':'#e9cfe0','Douceurs':'#f0c3b4','Boissons':'#e2c9ad'};
 const app=document.getElementById('app'),cui=document.getElementById('cuisine');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const lit=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}};
@@ -56,7 +56,7 @@ function liste(){
  const cats=['Toutes',...Object.keys(COUL),'Favoris'],fav=lit('favoris'),ok=lit('testees');
  const v=R.filter(r=>(filtre==='Toutes'||(filtre==='Favoris'?fav.includes(r.id):r.cat===filtre))&&simple(r.nom+' '+r.ingredients.map(i=>i[2]).join(' ')).includes(simple(mot.trim())));
  app.querySelector('.filtres').innerHTML=cats.map(c=>`<button class="b" data-c="${c}" aria-pressed="${c===filtre}">${c}</button>`).join('');
- app.querySelector('.liste').innerHTML=v.map(r=>`<a class="carte" style="--c:${COUL[r.cat]}" href="#${r.id}"><span class="pic">${r.emoji}</span><div><h2>${esc(r.nom)}</h2><p>${r.cat}, ${r.temps}${fav.includes(r.id)?' ❤️':''}${ok.includes(r.id)?' ✅':''}</p></div></a>`).join('')||`<p>${filtre==='Favoris'&&!mot?'Pas encore de favori. Ouvre une recette et touche « Favori ».':'Aucune recette trouvée.'}</p>`}
+ app.querySelector('.liste').innerHTML=v.map(r=>`<a class="carte" style="--c:${COUL[r.cat]}" href="#${r.id}"><span class="pic">${r.emoji}</span><div><h2>${esc(r.nom)}</h2><p>${r.cat}, ${r.temps}${fav.includes(r.id)?' ❤️':''}${ok.includes(r.id)?' ✅':''}</p></div></a>`).join('')||`<p>${filtre==='Favoris'&&!mot?'Pas encore de favori. Ouvre une recette et touche « Favori ».':!mot?'Pas encore de recette dans cette catégorie.':'Aucune recette trouvée.'}</p>`}
 function accueil(){document.title='Mes recettes';
  app.innerHTML=`<h1>Mes recettes</h1><input class="cherche" type="search" placeholder="Chercher un plat ou un ingrédient" aria-label="Chercher"><div class="filtres"></div><div class="liste"></div>`;
  const i=app.querySelector('.cherche');i.value=mot;i.oninput=()=>{mot=i.value;liste()};
