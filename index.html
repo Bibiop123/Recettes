@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mes recettes</title><meta name="theme-color" content="#b93a26">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone-192.png"><link rel="apple-touch-icon" href="icone-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{--papier:#fbf5e6;--carte:#fffdf6;--encre:#2d2822;--doux:#6d6254;--trait:#e4d8bd;--rouge:#b93a26;color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--papier);color:var(--encre);font:18px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif}
+h1,h2,h3{font-family:"Bricolage Grotesque",system-ui,sans-serif;line-height:1.12;margin:0;text-wrap:balance}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #2f6f8f;outline-offset:2px}
+.torchon{height:calc(26px + env(safe-area-inset-top));background:repeating-linear-gradient(90deg,#b93a2699 0 13px,#0000 13px 26px),repeating-linear-gradient(0deg,#b93a2699 0 13px,#0000 13px 26px),#fffdf6}
+main{max-width:860px;margin:auto;padding:22px 16px 60px}
+h1{font-size:2.1rem;font-weight:800}
+.cherche{width:100%;margin:16px 0 12px;padding:12px 16px;border:2px solid var(--trait);border-radius:12px;background:var(--carte)}
+.filtres{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.b{min-height:44px;padding:8px 14px;border:2px solid var(--trait);border-radius:12px;background:var(--carte)}
+.b[aria-pressed=true]{background:var(--encre);border-color:var(--encre);color:#fff}
+.plein{background:var(--rouge);border-color:var(--rouge);color:#fff;font-weight:700}
+.liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
+.carte{display:flex;gap:14px;align-items:center;padding:12px;background:var(--carte);border:2px solid var(--trait);border-radius:16px;text-decoration:none;color:inherit}
+.pic{flex:none;width:68px;height:68px;border-radius:12px;display:grid;place-items:center;font-size:34px;background:var(--c)}
+.carte h2{font-size:1.12rem}.carte p{margin:4px 0 0;color:var(--doux);font-size:.92rem}
+.tete{display:flex;gap:16px;align-items:center;margin:18px 0 14px}.tete h1{font-size:1.75rem}
+.infos{color:var(--doux);margin:0 0 14px;padding:0;list-style:none}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+.rang{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+h3{font-size:1.35rem}.qte{display:flex;align-items:center;gap:10px}.qte .b{width:44px;padding:0;font-weight:700}
+.ing{list-style:none;padding:0;margin:0 0 12px}.ing label{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--trait)}
+.ing input{width:24px;height:24px;flex:none;margin:2px 0;accent-color:var(--rouge)}.ing input:checked+span{color:var(--doux);text-decoration:line-through}
+.aide{font-size:.92rem;color:var(--doux);margin:0 0 10px}
+.etapes{padding-left:1.5em;margin:10px 0 24px}.etapes li{padding:6px 0 6px 6px}.etapes li::marker{font-weight:700;color:var(--rouge)}
+.astuce{background:#f3e3ae;border-radius:12px;padding:14px 16px}
+.cuisine{position:fixed;inset:0;background:var(--papier);display:flex;flex-direction:column;padding:calc(16px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));z-index:5}
+.cuisine .txt{flex:1;overflow:auto;display:flex}.cuisine .txt p{margin:auto;max-width:24em;font-size:clamp(1.5rem,6vw,2.2rem);line-height:1.35}
+.cuisine .bas{display:flex;gap:10px}.cuisine .bas .b{flex:1;min-height:64px}.b:disabled{opacity:.4}
+</style></head><body><div class="torchon"></div><main id="app"></main><div id="cuisine"></div>
+<script>
+const COUL={'Apéro':'#f6d58a','Plats':'#cfdcae','Sucré':'#f0c3b4','Boissons':'#e2c9ad','Sauces':'#d6e3c4'};
+const app=document.getElementById('app'),cui=document.getElementById('cuisine');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const lit=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}};
+const ecrit=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const bascule=(k,id)=>{const l=lit(k);ecrit(k,l.includes(id)?l.filter(x=>x!==id):[...l,id])};
+const simple=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe');
+let R=[],filtre='Toutes',mot='',verrou=null;
+function qte([q,u,n],m){if(!q)return n;q*=m;
+ if(u==='ml'&&q>=1000){q=q/1000;u='l'}else if(u==='g'&&q>=1000){q=q/1000;u='kg'}
+ if(q>1&&u.length>2)u=u.replace(/^(grosse )?(\S+)/,(_,g,w)=>(g?'grosses ':'')+w+'s');
+ if(!u&&q>1&&/^(pâte|œuf|jaune) ?/.test(n))n=n.replace(/^pâte feuilletée/,'pâtes feuilletées').replace(/^œuf battu/,'œufs battus').replace(/^jaune d'œuf battu/,"jaunes d'œuf battus");
+ return q.toLocaleString('fr-FR')+' '+(u?u+' ':'')+n}
+function liste(){
+ const cats=['Toutes',...Object.keys(COUL),'Favoris'],fav=lit('favoris'),ok=lit('testees');
+ const v=R.filter(r=>(filtre==='Toutes'||(filtre==='Favoris'?fav.includes(r.id):r.cat===filtre))&&simple(r.nom+' '+r.ingredients.map(i=>i[2]).join(' ')).includes(simple(mot.trim())));
+ app.querySelector('.filtres').innerHTML=cats.map(c=>`<button class="b" data-c="${c}" aria-pressed="${c===filtre}">${c}</button>`).join('');
+ app.querySelector('.liste').innerHTML=v.map(r=>`<a class="carte" style="--c:${COUL[r.cat]}" href="#${r.id}"><span class="pic">${r.emoji}</span><div><h2>${esc(r.nom)}</h2><p>${r.cat}, ${r.temps}${fav.includes(r.id)?' ❤️':''}${ok.includes(r.id)?' ✅':''}</p></div></a>`).join('')||`<p>${filtre==='Favoris'&&!mot?'Pas encore de favori. Ouvre une recette et touche « Favori ».':'Aucune recette trouvée.'}</p>`}
+function accueil(){document.title='Mes recettes';
+ app.innerHTML=`<h1>Mes recettes</h1><input class="cherche" type="search" placeholder="Chercher un plat ou un ingrédient" aria-label="Chercher"><div class="filtres"></div><div class="liste"></div>`;
+ const i=app.querySelector('.cherche');i.value=mot;i.oninput=()=>{mot=i.value;liste()};
+ app.querySelector('.filtres').onclick=e=>{const c=e.target.dataset.c;if(c){filtre=c;liste()}};liste()}
+function fiche(r){let m=1;document.title=r.nom;const coche=new Set();
+ app.innerHTML=`<a class="b" href="#" style="display:inline-block;color:inherit;text-decoration:none">← Toutes les recettes</a>
+ <div class="tete" style="--c:${COUL[r.cat]}"><span class="pic">${r.emoji}</span><h1>${esc(r.nom)}</h1></div>
+ <ul class="infos"><li>Temps total : ${r.temps}</li>${r.four?`<li>Four : ${r.four}</li>`:''}${r.air?`<li>Air fryer : ${r.air}</li>`:''}</ul>
+ <div class="actions"><button class="b plein" id="go">Mode cuisine</button><button class="b" data-k="favoris">❤️ Favori</button><button class="b" data-k="testees">✅ Testée</button></div>
+ <div class="rang"><h3>Ingrédients</h3><div class="qte"><button class="b" id="moins" aria-label="Moins">−</button><span id="n" aria-live="polite"></span><button class="b" id="plus" aria-label="Plus">+</button></div></div>
+ <p class="aide">Coche ce que tu as déjà : le reste part dans la liste de courses.</p><ul class="ing"></ul><button class="b" id="copie">Copier la liste de courses</button>
+ <h3 style="margin-top:30px">Préparation</h3><ol class="etapes">${r.etapes.map(e=>`<li>${esc(e)}</li>`).join('')}</ol>${r.astuce?`<p class="astuce"><b>Astuce :</b> ${esc(r.astuce)}</p>`:''}`;
+ const $=s=>app.querySelector(s);
+ const maj=()=>{const t=r.base*m;$('#n').textContent=t+' '+(t>1&&!r.unite.endsWith('s')?r.unite+'s':r.unite);$('#moins').disabled=m===1;$('#plus').disabled=m===6;
+  $('.ing').innerHTML=r.ingredients.map((x,i)=>`<li><label><input type="checkbox" data-i="${i}" ${coche.has(i)?'checked':''}><span>${esc(qte(x,m))}</span></label></li>`).join('')};
+ const etat=()=>app.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',lit(b.dataset.k).includes(r.id)));
+ $('#plus').onclick=()=>{m++;maj()};$('#moins').onclick=()=>{m--;maj()};
+ $('.ing').onchange=e=>{const i=+e.target.dataset.i;e.target.checked?coche.add(i):coche.delete(i)};
+ app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{bascule(b.dataset.k,r.id);etat()});
+ $('#copie').onclick=async()=>{const b=$('#copie'),l=r.ingredients.filter((_,i)=>!coche.has(i)).map(x=>qte(x,m)).join('\n');
+  try{if(!l)b.textContent='Tu as déjà tout !';else{await navigator.clipboard.writeText(l);b.textContent='Liste copiée'}}catch(e){b.textContent='Copie impossible ici'}
+  setTimeout(()=>b.textContent='Copier la liste de courses',2000)};
+ $('#go').onclick=()=>{location.hash=r.id+'/cuisine'};maj();etat()}
+async function veille(){try{verrou=await navigator.wakeLock.request('screen')}catch(e){}}
+function cuisine(r){let i=0;veille();document.body.style.overflow='hidden';
+ cui.innerHTML=`<div class="cuisine" role="dialog" aria-label="Mode cuisine"><div class="rang"><b id="no"></b><button class="b" id="fin">Fermer</button></div><div class="txt" aria-live="polite"><p></p></div><div class="bas"><button class="b" id="av">Précédent</button><button class="b plein" id="ap"></button></div></div>`;
+ const $=s=>cui.querySelector(s),maj=()=>{$('#no').textContent=`Étape ${i+1} sur ${r.etapes.length}`;$('.txt p').textContent=r.etapes[i];$('#av').disabled=!i;$('#ap').textContent=i===r.etapes.length-1?'Terminé':'Suivant'};
+ const sort=()=>location.replace('#'+r.id);
+ $('#fin').onclick=sort;$('#av').onclick=()=>{i--;maj()};$('#ap').onclick=()=>{if(i===r.etapes.length-1)sort();else{i++;maj()}};maj()}
+let courant=null;
+function route(){const [id,mode]=decodeURIComponent(location.hash.slice(1)).split('/'),r=R.find(x=>x.id===id);
+ cui.innerHTML='';document.body.style.overflow='';if(verrou){verrou.release().catch(()=>{});verrou=null}
+ const cle=r?r.id:'';if(cle!==courant){courant=cle;r?fiche(r):accueil();scrollTo(0,0)}
+ if(r&&mode==='cuisine')cuisine(r)}
+addEventListener('hashchange',route);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cui.firstChild)veille()});
+fetch('recettes.json',{cache:'no-cache'}).then(x=>x.json()).then(d=>{R=d;route()}).catch(()=>{app.innerHTML='<h1>Mes recettes</h1><p>Impossible de charger les recettes. Vérifie ta connexion et recharge la page.</p>'});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
