@@ -10,4 +10,4 @@ Pour ajouter une recette, il suffit d'ajouter une entrée dans `recettes.json`.
 - `four`, `air` et `astuce` sont facultatifs
 - Écrire « cuillère à soupe / à café » en toutes lettres, sans fractions
 - `sauces` : identifiants des sauces conseillées (la fiche de la sauce affiche alors la recette en retour)
-- `photo` (facultatif) : chemin d'une image du dépôt, ex. `photos/gougeres.jpg`
+- `photo` : adresse de la photo (Unsplash, Wikimedia) ou chemin dans le dépôt, ex. `photos/gougeres.jpg` ; `credit` et `source` pour l'auteur
